@@ -7,6 +7,11 @@ if [ -d "${XDG_CONFIG_HOME:-$HOME/.config}/environment.d" ]; then
         [ -r "$f" ] && . "$f"
     done
     set +a
+
+    # The conf PATH line prepends to $PATH, so re-sourcing it in a nested or
+    # login shell that already inherited it duplicates entries. Keep the first.
+    PATH="$(printf '%s' "$PATH" | awk -v RS=: -v ORS=: '!seen[$0]++ && $0 != "" {print}' | sed 's/:$//')"
+    export PATH
 fi
 
 # if running bash
