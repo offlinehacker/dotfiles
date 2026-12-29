@@ -19,6 +19,18 @@ KEY_TTL="${BW_SESSION_TTL:-1800}" # 30m
 
 die() { echo "bw: $*" >&2; exit 1; }
 
+# Keys default to possessor-only read/write/setattr. Possession by numeric
+# ID requires the key to be reachable from our own keyrings, which isn't
+# the case when our session keyring doesn't link @u (systemd
+# KeyringMode=private, sandboxes) or has been revoked (e.g. a tmux server
+# outliving the login session that started it). There `search @u` still
+# finds the key but print/timeout are denied, so every call re-prompts and
+# overwrites the cache. Give this process its own session keyring
+# (`new_session` installs it on us, the parent) with @u linked, as
+# pam_keyinit does; this also leaves the caller's keyrings untouched.
+{ keyctl new_session && keyctl link @u @s; } >/dev/null 2>&1 \
+    || keyctl link @u @s >/dev/null 2>&1 || true
+
 find_key() { keyctl search @u user "$KEY_DESC" 2>/dev/null; }
 
 get_cached_session() {
@@ -38,7 +50,7 @@ store_session() {
     if kid="$(find_key)"; then
         keyctl revoke "$kid" 2>/dev/null || true
     fi
-    kid="$(keyctl add user "$KEY_DESC" "$session" @u)"
+    kid="$(keyctl add user "$KEY_DESC" "$session" @u)" || return 1
     keyctl timeout "$kid" "$KEY_TTL" 2>/dev/null || true
 }
 
@@ -54,10 +66,12 @@ do_unlock() {
     local password
     password="$(password-ask --title "Bitwarden Unlock" --desc "Enter your Bitwarden master password" --prompt "Master password:")" || return 1
 
+    # stderr is left alone: merging it in would store any warning bw prints
+    # as part of the session token, invalidating the cache.
     local session
-    session="$(BW_UNLOCK_PW="$password" "$REAL_BW" unlock --passwordenv BW_UNLOCK_PW --raw 2>&1)" || {
+    session="$(BW_UNLOCK_PW="$password" "$REAL_BW" unlock --passwordenv BW_UNLOCK_PW --raw)" || {
         unset password BW_UNLOCK_PW
-        die "bw unlock failed: $session"
+        die "bw unlock failed"
     }
     unset password BW_UNLOCK_PW
 
@@ -97,7 +111,7 @@ ensure_session() {
 
     local session
     session="$(do_unlock)" || { flock -u 9; return 1; }
-    store_session "$session"
+    store_session "$session" || echo "bw: warning: failed to cache session in keyring" >&2
     export BW_SESSION="$session"
     flock -u 9
 }

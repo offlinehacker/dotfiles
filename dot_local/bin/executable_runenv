@@ -9,6 +9,7 @@
 # neither file present, the command just runs directly.
 #
 # Usage: runenv [-p <profile>] -- <command> [args...]
+#        runenv -l|--list     (list profiles defined in secretspec.toml)
 # With no -p, the ENV environment variable is used as the profile if set
 # (e.g. ENV=prod runenv -- cmd), otherwise secretspec uses its own default
 # profile. An explicit -p flag takes precedence over ENV.
@@ -32,7 +33,34 @@ find_up() {
     done
 }
 
-usage() { die "usage: runenv [-p <profile>] -- <command> [args...]"; }
+# Prints the path of the nearest file with the given name, searching upward.
+find_up_path() {
+    local dir="$PWD"
+    while true; do
+        [[ -e "$dir/$1" ]] && { echo "$dir/$1"; return 0; }
+        [[ "$dir" == "/" ]] && return 1
+        dir="$(dirname "$dir")"
+    done
+}
+
+list_profiles() {
+    local file profiles=""
+    # Without a secretspec.toml (or any declared profiles) secretspec falls
+    # back to its implicit default profile.
+    if file="$(find_up_path secretspec.toml)"; then
+        # Profiles appear as [profiles.<name>] or [profiles.<name>.<SECRET>]
+        # tables (name may be quoted).
+        profiles="$(sed -nE 's/^\[profiles\.("([^"]+)"|([^]." ]+))[].].*/\2\3/p' "$file" | awk '!seen[$0]++')"
+    fi
+    echo "${profiles:-default}"
+}
+
+usage() { die "usage: runenv [-l] [-p <profile>] -- <command> [args...]"; }
+
+if [[ "${1:-}" == "-l" || "${1:-}" == "--list" ]]; then
+    list_profiles
+    exit 0
+fi
 
 PROFILE="${ENV:-}"
 if [[ "${1:-}" == "-p" ]]; then
