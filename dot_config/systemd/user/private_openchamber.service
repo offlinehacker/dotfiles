@@ -1,7 +1,6 @@
 [Unit]
 Description=OpenChamber web server
-After=network-online.target opencode.service
-Wants=opencode.service
+After=network-online.target
 
 [Service]
 Type=simple

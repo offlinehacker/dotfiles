@@ -14,12 +14,14 @@ Timer is installed but not enabled by default.
 
 ### opencode
 
-Service is installed but not enabled by default.
+Service is installed but disabled by default: OpenChamber (`openchamber.service`) starts and manages the OpenCode
+server itself. Do not enable both. A second `opencode serve` duplicates every project's MCP servers, and
+`openchamber.service` deliberately does not depend on `opencode.service`.
 
-- enable/start service: `systemctl --user enable --now opencode.service`
-- check status: `systemctl --user status opencode.service`
+- check OpenChamber: `systemctl --user status openchamber.service`
+- standalone server instead of OpenChamber (stop OpenChamber first): `systemctl --user enable --now opencode.service`
 
-The global OpenCode configuration includes a documentation-update plugin and companion feature-documentation skill. See [Automatic documentation updates](dot_config/opencode/plugins/docs-update/README.md) for triggers, configuration, and operational constraints.
+The global OpenCode configuration ships the `docs-update` and `feature-docs` skills (`dot_config/opencode/skills/`). Global plugins would live in `dot_config/opencode/exact_plugins/`; none are installed at the moment, and the npm plugins are listed in `opencode.jsonc`.
 
 ## SSH commit signing with GPG Agent
 
