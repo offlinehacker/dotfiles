@@ -3,9 +3,7 @@
   "small_model": "opencode/deepseek-v4-flash",
   "plugin": [
     "@xtruder/opencode-claude-max-plugin",
-    "@plannotator/opencode@latest",
-    "@xtruder/opencode-history-search",
-    "./plugins/toggle-autoport"
+    "@xtruder/opencode-history-search"
   ],
   "formatter": true,
   "agent": {
